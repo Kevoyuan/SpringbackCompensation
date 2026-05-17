@@ -5,8 +5,11 @@ import os
 import numpy as np
 from matplotlib.ticker import MaxNLocator
 from pyparsing import alphas
+from pathlib import Path
 
-path = r'X:/Modell/tryout-manager/Diagramm'  # use your path
+# Use relative path from project root
+BASE_DIR = Path(__file__).parent.parent.resolve()
+path = BASE_DIR / "Diagramm"  # use relative path
 all_files = glob.glob(os.path.join(path, "*.csv"))
 
 alpha = 0.8

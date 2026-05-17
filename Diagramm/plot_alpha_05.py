@@ -4,10 +4,13 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.ticker import MaxNLocator
 from pyparsing import alphas
+from pathlib import Path
 
+# Use relative path from project root
+BASE_DIR = Path(__file__).parent.parent.resolve()
+DIAGRAMM_DIR = BASE_DIR / "Diagramm"
 
-
-# deviation = pd.read_csv(r"X:/Modell/tryout-manager/Diagramm/alpha_05.csv")
+# deviation = pd.read_csv(DIAGRAMM_DIR / "alpha_05.csv")
 
 
 data_list = []

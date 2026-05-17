@@ -15,55 +15,64 @@ from stp2surf import Stp2Surf
 from surf2stp import Surf2Stp
 from tools.smmothstep_ls import smoothstep_sample
 from utilities import *
+from config import (
+    BASE_DIR, ERGEBNISSE_DIR, GRIDS_SIMULATED_DIR, TARGET_GRIDPOINTS_DIR,
+    TARGET_FIT_SURF_DIR, SIMULATED_FIT_SURF_DIR, DIAGRAMM_DIR,
+    TARGET_STL_FILE, TARGET_GRIDPOINTS_FINAL,
+    SIMULATED_DISTANCE_CSV, SIM_LAST_ITER_DIFF_CSV, SIM_MAX_DIFF_CSV,
+    SIM_MEAN_DIFF_CSV, SIM_MEDIAN_DIFF_CSV,
+    FIT_WEIGHT, FIT_NUM_ITERATION, STRATEGIE,
+    OPT_DEGREE_U, OPT_DEGREE_V, OPT_NUMCTRLPTS_U, OPT_NUMCTRLPTS_V,
+    SIZE_U, SIZE_V
+)
 
 
-fit_weight = 0.5
-fit_numIteration = 4
+fit_weight = FIT_WEIGHT
+fit_numIteration = FIT_NUM_ITERATION
 
-strategie = 'mean'
+strategie = STRATEGIE
 
 start0 = time.time()
 
 console = Console(color_system='256', style=None)
 
-opt_degree_u = 3
-opt_degree_v = 2
-opt_numctrlpts_u = 54
-opt_numctrlpts_v = 84
+opt_degree_u = OPT_DEGREE_U
+opt_degree_v = OPT_DEGREE_V
+opt_numctrlpts_u = OPT_NUMCTRLPTS_U
+opt_numctrlpts_v = OPT_NUMCTRLPTS_V
 
 figureindex = 0
-targetStl = mesh.Mesh("data/targets/target_AF_bs.stl")
+targetStl = mesh.Mesh(str(TARGET_STL_FILE))
 targetStl_cut = targetStl.clone()
 targetStl_cut.cutWithBox([-78, 308, -71, 65, -1000, 1000], invert=False)
 
 start1 = time.time()
-# CreateGrid("data/targets/3DS_target_mesh.stl", "data/Gemessen", False, "gemessen")
-# CreateGrid("data/targets/target_AF_bs.stl", "X:/Ergebnisse/median/0.5/i4/simulation", True, "grids_simulated/i0")
+# CreateGrid(str(TARGET_STL_FILE), str(ERGEBNISSE_DIR / "median" / str(fit_weight) / f"i{fit_numIteration}" / "simulation"), True, "grids_simulated/i0")
 end1 = time.time()
 run_time1 = (end1 - start1) / 3600
 print("\033[1;35m Time CreateGrid = {:.2f} h\033[0m".format(run_time1))
-size_u = 97
-size_v = 161
+size_u = SIZE_U
+size_v = SIZE_V
 
 # fit target b-spline surface and create triangular mesh
-if not os.path.exists('target_fit_surf'):
-    targetGridPoints = np.genfromtxt("targetgridpoints/gridpointsfinal.csv", delimiter=",")
+if not TARGET_FIT_SURF_DIR.exists():
+    targetGridPoints = np.genfromtxt(str(TARGET_GRIDPOINTS_FINAL), delimiter=",")
     targetFitSurf = fitting.approximate_surface(targetGridPoints, size_u, size_v, degree_u=opt_degree_u,
                                                 degree_v=opt_degree_v, ctrlpts_size_u=opt_numctrlpts_u,
                                                 ctrlpts_size_v=opt_numctrlpts_v)
-    Path("target_fit_surf").mkdir(parents=True, exist_ok=True)
-    np.savetxt("target_fit_surf/target_crtlpts.csv", targetFitSurf.ctrlpts, delimiter=",")
-    np.savetxt("target_fit_surf/target_knotvector_u.csv", targetFitSurf.knotvector_u, delimiter=",")
-    np.savetxt("target_fit_surf/target_knotvector_v.csv", targetFitSurf.knotvector_v, delimiter=",")
+    TARGET_FIT_SURF_DIR.mkdir(parents=True, exist_ok=True)
+    np.savetxt(str(TARGET_FIT_SURF_DIR / "target_crtlpts.csv"), targetFitSurf.ctrlpts, delimiter=",")
+    np.savetxt(str(TARGET_FIT_SURF_DIR / "target_knotvector_u.csv"), targetFitSurf.knotvector_u, delimiter=",")
+    np.savetxt(str(TARGET_FIT_SURF_DIR / "target_knotvector_v.csv"), targetFitSurf.knotvector_v, delimiter=",")
 else:
     targetFitSurf = BSpline.Surface()
     targetFitSurf.degree_u = opt_degree_u
     targetFitSurf.degree_v = opt_degree_v
     targetFitSurf.ctrlpts_size_u = opt_numctrlpts_u
     targetFitSurf.ctrlpts_size_v = opt_numctrlpts_v
-    targetFitSurf.ctrlpts = np.genfromtxt("target_fit_surf/target_crtlpts.csv", delimiter=",").tolist()
-    targetFitSurf.knotvector_u = np.genfromtxt("target_fit_surf/target_knotvector_u.csv", delimiter=",").tolist()
-    targetFitSurf.knotvector_v = np.genfromtxt("target_fit_surf/target_knotvector_v.csv", delimiter=",").tolist()
+    targetFitSurf.ctrlpts = np.genfromtxt(str(TARGET_FIT_SURF_DIR / "target_crtlpts.csv"), delimiter=",").tolist()
+    targetFitSurf.knotvector_u = np.genfromtxt(str(TARGET_FIT_SURF_DIR / "target_knotvector_u.csv"), delimiter=",").tolist()
+    targetFitSurf.knotvector_v = np.genfromtxt(str(TARGET_FIT_SURF_DIR / "target_knotvector_v.csv"), delimiter=",").tolist()
 
 targetFitSurf.delta = 0.01
 targettrimesh = tessellate.make_triangle_mesh(targetFitSurf.evalpts, targetFitSurf.sample_size_u,
@@ -80,16 +89,16 @@ simulatedSurfaces = list()
 simulatedCtrlPts = list()
 simulatedEvalDiff = list()
 meanSimulatedCtrlPts = list()
-if not os.path.exists('simulated_fit_surf'):
-    Path("simulated_fit_surf").mkdir(parents=True, exist_ok=True)
+if not SIMULATED_FIT_SURF_DIR.exists():
+    SIMULATED_FIT_SURF_DIR.mkdir(parents=True, exist_ok=True)
     # read simulated grid points
     simulatedGridPoints = list()
     # example file path: grids_simulated/i0/gridpoints00/gridpointsfinal.csv
     numSimulatedIterations = 0
-    for iterationFile in os.listdir("grids_simulated"):
+    for iterationFile in os.listdir(str(GRIDS_SIMULATED_DIR)):
         currIterGridPoints = list()
-        for file in os.listdir("grids_simulated/" + iterationFile):
-            gridPoints = np.genfromtxt("grids_simulated/" + iterationFile + "/" + file + "/gridpointsfinal.csv",
+        for file in os.listdir(str(GRIDS_SIMULATED_DIR / iterationFile)):
+            gridPoints = np.genfromtxt(str(GRIDS_SIMULATED_DIR / iterationFile / file / "gridpointsfinal.csv"),
                                        delimiter=",").tolist()
             currIterGridPoints.append(gridPoints)
         simulatedGridPoints.append(currIterGridPoints)
@@ -98,8 +107,8 @@ if not os.path.exists('simulated_fit_surf'):
     iterNum = 0
     # fit b-spline surfaces on simulated grids
     for iteration in simulatedGridPoints:
-        iterationPath = "simulated_fit_surf/" + str(iterNum)
-        Path(iterationPath).mkdir(parents=True, exist_ok=True)
+        iterationPath = SIMULATED_FIT_SURF_DIR / str(iterNum)
+        iterationPath.mkdir(parents=True, exist_ok=True)
         currIterSimulatedDiffNormList = list()
         currIterSimulatedSurfaces = list()
         currIterMeanSimulatedCtrlPts = np.zeros((opt_numctrlpts_u * opt_numctrlpts_v, 3))
@@ -126,13 +135,13 @@ if not os.path.exists('simulated_fit_surf'):
             simulatedMesh.distanceToMesh(targetStl, signed=True)
             simulatedDistance = simulatedMesh.getPointArray("Distance")
             currIterSimulatedEvalDiff.append(np.abs(simulatedDistance))
-            surfPath = iterationPath + "/simulated" + str(index)
-            Path(surfPath).mkdir(parents=True, exist_ok=True)
-            np.savetxt(surfPath + "/simulated_crtlpts.csv", simulatedFitSurf.ctrlpts,
+            surfPath = iterationPath / f"simulated{index}"
+            surfPath.mkdir(parents=True, exist_ok=True)
+            np.savetxt(str(surfPath / "simulated_crtlpts.csv"), simulatedFitSurf.ctrlpts,
                        delimiter=",")
-            np.savetxt(surfPath + "/simulated_knotvector_u.csv", simulatedFitSurf.knotvector_u,
+            np.savetxt(str(surfPath / "simulated_knotvector_u.csv"), simulatedFitSurf.knotvector_u,
                        delimiter=",")
-            np.savetxt(surfPath + "/simulated_knotvector_v.csv", simulatedFitSurf.knotvector_v,
+            np.savetxt(str(surfPath / "simulated_knotvector_v.csv"), simulatedFitSurf.knotvector_v,
                        delimiter=",")
             index += 1
 
@@ -151,35 +160,35 @@ if not os.path.exists('simulated_fit_surf'):
         simulatedCtrlPts.append(currIterSimulatedCtrlPts)
         iterNum += 1
 else:
-    numSimulatedIterations = len(os.listdir("simulated_fit_surf"))
-    for iteration in os.listdir("simulated_fit_surf"):
+    numSimulatedIterations = len(os.listdir(str(SIMULATED_FIT_SURF_DIR)))
+    for iteration in os.listdir(str(SIMULATED_FIT_SURF_DIR)):
         currIterSimulatedDiffNormList = list()
         currIterSimulatedSurfaces = list()
         currIterMeanSimulatedCtrlPts = np.zeros((opt_numctrlpts_u * opt_numctrlpts_v, 3))
         currIterSimulatedCtrlPts = list()
         currIterSimulatedEvalDiff = list()
 
-        iterPath = "simulated_fit_surf/" + iteration
+        iterPath = SIMULATED_FIT_SURF_DIR / iteration
         ctrlpts = None
         knotvector_u = None
         knotvector_v = None
-        for files in track(os.listdir(iterPath), description='[cyan] loading simulated_fit_surf'):
+        for files in track(os.listdir(str(iterPath)), description='[cyan] loading simulated_fit_surf'):
             surf = BSpline.Surface()
             surf.degree_u = opt_degree_u
             surf.degree_v = opt_degree_v
             surf.ctrlpts_size_u = opt_numctrlpts_u
             surf.ctrlpts_size_v = opt_numctrlpts_v
             surf.delta = 0.01
-            for file in os.listdir(iterPath + "/" + files):
-                filePath = iterPath + "/" + files + "/" + file
+            for file in os.listdir(str(iterPath / files)):
+                filePath = iterPath / files / file
                 if file == "simulated_crtlpts.csv":
-                    ctrlpts = np.genfromtxt(filePath, delimiter=",").tolist()
+                    ctrlpts = np.genfromtxt(str(filePath), delimiter=",").tolist()
                     surf.ctrlpts = ctrlpts
                 elif file == "simulated_knotvector_u.csv":
-                    knotvector_u = np.genfromtxt(filePath, delimiter=",").tolist()
+                    knotvector_u = np.genfromtxt(str(filePath), delimiter=",").tolist()
                     surf.knotvector_u = knotvector_u
                 elif file == "simulated_knotvector_v.csv":
-                    knotvector_v = np.genfromtxt(filePath, delimiter=",").tolist()
+                    knotvector_v = np.genfromtxt(str(filePath), delimiter=",").tolist()
                     surf.knotvector_v = knotvector_v
             simulatedTri = tessellate.make_triangle_mesh(surf.evalpts,
                                                          surf.sample_size_u,
@@ -198,7 +207,7 @@ else:
             currIterSimulatedCtrlPts.append(surf.ctrlpts)
             time.sleep(0.01)
         simulatedEvalDiff.append(currIterSimulatedEvalDiff)
-        currIterMeanSimulatedCtrlPts = np.divide(currIterMeanSimulatedCtrlPts, len(os.listdir(iterPath)))
+        currIterMeanSimulatedCtrlPts = np.divide(currIterMeanSimulatedCtrlPts, len(os.listdir(str(iterPath))))
         simulatedDiffNormList.append(currIterSimulatedDiffNormList)
         simulatedSurfaces.append(currIterSimulatedSurfaces)
         meanSimulatedCtrlPts.append(currIterMeanSimulatedCtrlPts)
@@ -214,16 +223,18 @@ measuredSurfaces = list()
 measuredCtrlPts = list()
 meanMeasuredCtrlPts = list()
 measuredEvalDiff = list()
-if not os.path.exists('measured_fit_surf'):
-    Path("measured_fit_surf").mkdir(parents=True, exist_ok=True)
+MEASURED_FIT_SURF_DIR = BASE_DIR / "measured_fit_surf"
+if not MEASURED_FIT_SURF_DIR.exists():
+    MEASURED_FIT_SURF_DIR.mkdir(parents=True, exist_ok=True)
     # read measured grid points
     measuredGridPoints = list()
     # example file path: grids_measured/i0/gridpoints00/gridpointsfinal.csv
+    GRIDS_MEASURED_DIR = BASE_DIR / "grids_measured"
     numMeasuredIterations = 0
-    for iterationFile in os.listdir("grids_measured"):
+    for iterationFile in os.listdir(str(GRIDS_MEASURED_DIR)):
         currIterGridPoints = list()
-        for file in os.listdir("grids_measured/" + iterationFile):
-            gridPoints = np.genfromtxt("grids_measured/" + iterationFile + "/" + file + "/gridpointsfinal.csv",
+        for file in os.listdir(str(GRIDS_MEASURED_DIR / iterationFile)):
+            gridPoints = np.genfromtxt(str(GRIDS_MEASURED_DIR / iterationFile / file / "gridpointsfinal.csv"),
                                        delimiter=",").tolist()
             currIterGridPoints.append(gridPoints)
         measuredGridPoints.append(currIterGridPoints)
@@ -232,8 +243,8 @@ if not os.path.exists('measured_fit_surf'):
     iterNum = 0
     # fit b-spline surfaces on measured grids
     for iteration in measuredGridPoints:
-        iterationPath = "measured_fit_surf/" + str(iterNum)
-        Path(iterationPath).mkdir(parents=True, exist_ok=True)
+        iterationPath = MEASURED_FIT_SURF_DIR / str(iterNum)
+        iterationPath.mkdir(parents=True, exist_ok=True)
         currIterMeasuredDiffNormList = list()
         currIterMeasuredSurfaces = list()
         currIterMeanMeasuredCtrlPts = np.zeros((opt_numctrlpts_u * opt_numctrlpts_v, 3))
@@ -257,13 +268,13 @@ if not os.path.exists('measured_fit_surf'):
             measuredMesh.distanceToMesh(targetStl, signed=True)
             measuredDistance = measuredMesh.getPointArray("Distance")
             currIterMeasuredEvalDiff.append(np.abs(measuredDistance))
-            surfPath = iterationPath + "/measured" + str(index)
-            Path(surfPath).mkdir(parents=True, exist_ok=True)
-            np.savetxt(surfPath + "/measured_crtlpts.csv", measuredFitSurf.ctrlpts,
+            surfPath = iterationPath / f"measured{index}"
+            surfPath.mkdir(parents=True, exist_ok=True)
+            np.savetxt(str(surfPath / "measured_crtlpts.csv"), measuredFitSurf.ctrlpts,
                        delimiter=",")
-            np.savetxt(surfPath + "/measured_knotvector_u.csv", measuredFitSurf.knotvector_u,
+            np.savetxt(str(surfPath / "measured_knotvector_u.csv"), measuredFitSurf.knotvector_u,
                        delimiter=",")
-            np.savetxt(surfPath + "/measured_knotvector_v.csv", measuredFitSurf.knotvector_v,
+            np.savetxt(str(surfPath / "measured_knotvector_v.csv"), measuredFitSurf.knotvector_v,
                        delimiter=",")
             index += 1
 
@@ -281,35 +292,35 @@ if not os.path.exists('measured_fit_surf'):
         measuredCtrlPts.append(currIterMeasuredCtrlPts)
         iterNum += 1
 else:
-    numMeasuredIterations = len(os.listdir("measured_fit_surf"))
-    for iteration in os.listdir("measured_fit_surf"):
+    numMeasuredIterations = len(os.listdir(str(MEASURED_FIT_SURF_DIR)))
+    for iteration in os.listdir(str(MEASURED_FIT_SURF_DIR)):
         currIterMeasuredDiffNormList = list()
         currIterMeasuredSurfaces = list()
         currIterMeanMeasuredCtrlPts = np.zeros((opt_numctrlpts_u * opt_numctrlpts_v, 3))
         currIterMeasuredCtrlPts = list()
         currIterMeasuredEvalDiff = list()
 
-        iterPath = "measured_fit_surf/" + iteration
+        iterPath = MEASURED_FIT_SURF_DIR / iteration
         ctrlpts = None
         knotvector_u = None
         knotvector_v = None
-        for files in os.listdir(iterPath):
+        for files in os.listdir(str(iterPath)):
             surf = BSpline.Surface()
             surf.degree_u = opt_degree_u
             surf.degree_v = opt_degree_v
             surf.ctrlpts_size_u = opt_numctrlpts_u
             surf.ctrlpts_size_v = opt_numctrlpts_v
             surf.delta = 0.01
-            for file in os.listdir(iterPath + "/" + files):
-                filePath = iterPath + "/" + files + "/" + file
+            for file in os.listdir(str(iterPath / files)):
+                filePath = iterPath / files / file
                 if file == "measured_crtlpts.csv":
-                    ctrlpts = np.genfromtxt(filePath, delimiter=",").tolist()
+                    ctrlpts = np.genfromtxt(str(filePath), delimiter=",").tolist()
                     surf.ctrlpts = ctrlpts
                 elif file == "measured_knotvector_u.csv":
-                    knotvector_u = np.genfromtxt(filePath, delimiter=",").tolist()
+                    knotvector_u = np.genfromtxt(str(filePath), delimiter=",").tolist()
                     surf.knotvector_u = knotvector_u
                 elif file == "measured_knotvector_v.csv":
-                    knotvector_v = np.genfromtxt(filePath, delimiter=",").tolist()
+                    knotvector_v = np.genfromtxt(str(filePath), delimiter=",").tolist()
                     surf.knotvector_v = knotvector_v
             measuredTri = tessellate.make_triangle_mesh(surf.evalpts,
                                                         surf.sample_size_u,
@@ -327,7 +338,7 @@ else:
             currIterMeanMeasuredCtrlPts = currIterMeanMeasuredCtrlPts + surf.ctrlpts
             currIterMeasuredCtrlPts.append(surf.ctrlpts)
         measuredEvalDiff.append(currIterMeasuredEvalDiff)
-        currIterMeanMeasuredCtrlPts = np.divide(currIterMeanMeasuredCtrlPts, len(os.listdir(iterPath)))
+        currIterMeanMeasuredCtrlPts = np.divide(currIterMeanMeasuredCtrlPts, len(os.listdir(str(iterPath))))
         measuredDiffNormList.append(currIterMeasuredDiffNormList)
         measuredSurfaces.append(currIterMeasuredSurfaces)
         meanMeasuredCtrlPts.append(currIterMeanMeasuredCtrlPts)
@@ -404,19 +415,20 @@ simMedianDiff = np.median(simLastIterDiff, axis=0)
 
 
 
-np.savetxt('simulatedDistance.csv', simulatedDistance, delimiter=',')
+np.savetxt(str(SIMULATED_DISTANCE_CSV), simulatedDistance, delimiter=',')
 
-np.savetxt('simLastIterDiff.csv', simLastIterDiff, delimiter=',')
+np.savetxt(str(SIM_LAST_ITER_DIFF_CSV), simLastIterDiff, delimiter=',')
 
-np.savetxt('simMaxDiff.csv', simMaxDiff, delimiter=',')
-np.savetxt('simMeanDiff.csv', simMeanDiff, delimiter=',')
-np.savetxt('simMedianDiff.csv', simMedianDiff, delimiter=',')
+np.savetxt(str(SIM_MAX_DIFF_CSV), simMaxDiff, delimiter=',')
+np.savetxt(str(SIM_MEAN_DIFF_CSV), simMeanDiff, delimiter=',')
+np.savetxt(str(SIM_MEDIAN_DIFF_CSV), simMedianDiff, delimiter=',')
 
 
-SaveDir2 = f'X:/Ergebnisse/{strategie}/{str(fit_weight)}/i{str(fit_numIteration)}'
-os.chdir(f'X:/Modell/tryout-manager')
+# Create save directory using config path
+SaveDir2 = ERGEBNISSE_DIR / strategie / str(fit_weight) / f"i{fit_numIteration}"
+SaveDir2.mkdir(parents=True, exist_ok=True)
 
-shutil.copy('simulatedDistance.csv', SaveDir2)
+shutil.copy(str(SIMULATED_DISTANCE_CSV), str(SaveDir2))
 
 # if strategie == "max":
 #     print("\nSaving simMaxDiff...")
