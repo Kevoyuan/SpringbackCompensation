@@ -13,7 +13,7 @@ from vedo import mesh, pointcloud, plotter
 
 from stp2surf import Stp2Surf
 from surf2stp import Surf2Stp
-from tools.smmothstep_ls import smoothstep_sample
+from springback_compensation import beta_weights as smoothstep_sample
 from utilities import *
 
 

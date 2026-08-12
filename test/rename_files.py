@@ -1,6 +1,6 @@
 import os
 
-path = 'X:\Ergebnisse\mean\mean_0.3\i3\grids_simulated\i3'
+path = r'X:\Ergebnisse\mean\mean_0.3\i3\grids_simulated\i3'
 files = os.listdir(path)
 
 index = 17

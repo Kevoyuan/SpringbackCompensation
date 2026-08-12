@@ -1,1 +1,25 @@
-SC
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environments and editors
+.venv/
+venv/
+.idea/
+.vscode/
+.DS_Store
+
+# Generated research intermediates
+grids_measured/
+grids_simulated/
+measured_fit_surf/
+simulated_fit_surf/
+target_fit_surf/
+SC/
+*.log
